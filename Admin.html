@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>One More Day — Админ</title>
+<style>
+body{margin:0;padding:24px;background:#0e1410;color:#ece8da;font:15px "Segoe UI",system-ui,sans-serif}
+h1{font:italic 30px Georgia,serif;margin:0 0 4px}
+p{color:#a8a490;margin:0 0 18px;max-width:720px;line-height:1.5}
+table{border-collapse:collapse;width:100%;margin-bottom:20px}
+th,td{padding:8px 10px;border-bottom:1px solid #2c3a2f;text-align:left}
+tr.sel{background:#1c2a1f}
+input,select,button{font:inherit;padding:6px 10px;background:#1a241c;color:#ece8da;border:1px solid #3d5440}
+button{cursor:pointer;background:#35502e}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+#log{height:180px;overflow:auto;background:#0a0f0b;padding:10px;border:1px solid #2c3a2f;font-size:14px}
+</style>
+</head>
+<body>
+<h1>Панель администратора</h1>
+<p>Показывает игроков, у которых игра открыта в этом же браузере (тот же адрес Live Server). Откройте игру в другой вкладке и нажмите «Играть». Выберите игрока строкой в таблице или отправляйте команды всем.</p>
+
+<table>
+  <thead><tr><th>Игрок</th><th>Позиция</th><th>Здоровье</th><th>День</th><th>В руках</th><th>Полёт</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<div class="row">Цель: <b id="target">все игроки</b> <button onclick="pick('all')">Выбрать всех</button></div>
+<div class="row">
+  <button onclick="send('fly')">Полёт вкл/выкл</button>
+  <button onclick="send('heal')">Вылечить</button>
+  <button onclick="send('time 12')">День</button>
+  <button onclick="send('time 0')">Ночь</button>
+  <button onclick="send('weather rain')">Дождь</button>
+  <button onclick="send('weather clear')">Ясно</button>
+  <button onclick="send('spawn deer')">Олень</button>
+  <button onclick="send('spawn rabbit')">Кролик</button>
+</div>
+<div class="row">
+  <select id="item"></select>
+  <input id="cnt" type="number" value="1" min="1" style="width:70px">
+  <button onclick="send('give '+item.value+' '+cnt.value)">Выдать</button>
+  <input id="tpx" type="number" placeholder="x" style="width:70px"><input id="tpz" type="number" placeholder="z" style="width:70px">
+  <button onclick="send('tp '+tpx.value+' '+tpz.value)">Телепорт</button>
+</div>
+<div class="row">
+  <input id="cmd" placeholder="Команда без «/», например: give spear 1" style="flex:1;min-width:260px">
+  <button onclick="send(cmd.value)">Отправить команду</button>
+  <input id="say" placeholder="Сообщение в чат игрокам" style="flex:1;min-width:260px">
+  <button onclick="bc.postMessage({t:'say',text:say.value});log('Админ: '+say.value);say.value=''">В чат</button>
+</div>
+<div id="log"></div>
+
+<script>
+const bc=new BroadcastChannel('omd'),P={};let sel='all';
+const ITEMS='wood stick stone metal berry mush meat steak axe pick torch knife club spear wall floor'.split(' ');
+document.getElementById('item').innerHTML=ITEMS.map(i=>`<option>${i}</option>`).join('');
+const $=id=>document.getElementById(id);
+function log(s){const d=document.createElement('div');d.textContent=s;$('log').append(d);$('log').scrollTop=1e9}
+bc.onmessage=e=>{const m=e.data;if(m.t==='hb')P[m.id]={...m,seen:Date.now()};if(m.t==='chat')log(m.name+': '+m.text)};
+function pick(id){sel=id;draw()}
+function send(line){if(!line)return;bc.postMessage({t:'cmd',to:sel,line});log('→ '+(sel==='all'?'все':(P[sel]||{}).name)+': /'+line)}
+function draw(){
+  for(const id in P)if(Date.now()-P[id].seen>7000){delete P[id];if(sel===id)sel='all'}
+  const ids=Object.keys(P);
+  $('rows').innerHTML=ids.length?ids.map(id=>{const p=P[id];return `<tr class="${sel===id?'sel':''}" onclick="pick('${id}')" style="cursor:pointer"><td>${p.name.replace(/</g,'&lt;')}</td><td>${p.x}, ${p.z}</td><td>${p.hp}</td><td>${p.day}</td><td>${p.held||'—'}</td><td>${p.fly?'да':'нет'}</td></tr>`}).join(''):'<tr><td colspan="6">Игроков пока нет. Откройте игру и нажмите «Играть».</td></tr>';
+  $('target').textContent=sel==='all'?'все игроки':(P[sel]||{}).name;
+}
+setInterval(draw,1000);draw();
+</script>
+</body>
+</html>
